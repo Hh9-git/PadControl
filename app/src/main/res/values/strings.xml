@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">PadControl 手柄助手</string>
+    <string name="accessibility_service_label">PadControl 手柄全局触控服务</string>
+    <string name="accessibility_service_desc">监听外接 USB/蓝牙游戏手柄的摇杆与按键，提供全局虚拟鼠标、模拟触屏手势与固定坐标映射功能。不收集任何隐私、密码或键盘输入。</string>
+</resources>
