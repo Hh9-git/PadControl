@@ -16,6 +16,7 @@ import com.padcontrol.app.PadControlApp
 import com.padcontrol.app.engine.GamepadMonitor
 import com.padcontrol.app.engine.GestureExecutor
 import com.padcontrol.app.engine.PadRuntimeBus
+import com.padcontrol.app.engine.RootInputReader
 import com.padcontrol.app.engine.ServiceCommand
 import com.padcontrol.app.model.AppSettings
 import com.padcontrol.app.model.CalibrationConfig
@@ -55,6 +56,8 @@ class PadAccessibilityService : AccessibilityService() {
     private lateinit var quickPanel: QuickPanelOverlay
     private lateinit var touchEditor: TouchMappingEditorOverlay
     private lateinit var gamepadMonitor: GamepadMonitor
+    private lateinit var rootInputReader: RootInputReader
+    private var lastRootSetting = false
 
     private var appSettings = AppSettings()
     private var cursorConfig = CursorConfig()
@@ -139,13 +142,29 @@ class PadAccessibilityService : AccessibilityService() {
             showToast("已保存固定坐标方案：${updated.name}")
         }
 
+        rootInputReader = RootInputReader(
+            scope = scope,
+            onStatusChanged = { active, _, msg ->
+                PadRuntimeBus.updateState {
+                    it.copy(rootReaderActive = active, rootStatusText = msg)
+                }
+            },
+            onMotionFrame = { rawLx, rawLy, rawRx, rawRy, lt, rt, hatX, hatY, rawAxes ->
+                processAnalogFrame(rawLx, rawLy, rawRx, rawRy, lt, rt, hatX, hatY, rawAxes)
+            }
+        )
+
         gamepadMonitor = GamepadMonitor(
             context = this,
             onDeviceChanged = { info ->
                 PadRuntimeBus.updateState { it.copy(device = info) }
+                if (info.connected && appSettings.useRootJoystick && !PadRuntimeBus.liveState.value.rootReaderActive) {
+                    rootInputReader.start()
+                }
             },
             onDeviceDisconnected = {
                 // 手柄拔出立即停止映射、释放正在执行的触摸动作
+                rootInputReader.stop()
                 cancelAllActiveInputs()
                 showToast("手柄已断开，已安全释放触控状态")
             }
@@ -210,6 +229,7 @@ class PadAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         super.onDestroy()
         cancelAllActiveInputs()
+        if (::rootInputReader.isInitialized) rootInputReader.stop()
         if (::gamepadMonitor.isInitialized) gamepadMonitor.stop()
         if (::cursorOverlay.isInitialized) cursorOverlay.detach()
         if (::quickPanel.isInitialized) quickPanel.dismiss()
@@ -328,8 +348,6 @@ class PadAccessibilityService : AccessibilityService() {
         if (!gamepadMonitor.isGamepadDevice(device)) return
         if (appSettings.targetDeviceId != -1 && device.id != appSettings.targetDeviceId) return
 
-        recordEventHz()
-
         val rawLx = event.getAxisValue(MotionEvent.AXIS_X)
         val rawLy = event.getAxisValue(MotionEvent.AXIS_Y)
         val rawRx = if (calibration.swapRightStickAxes) event.getAxisValue(MotionEvent.AXIS_RX) else event.getAxisValue(MotionEvent.AXIS_Z)
@@ -338,6 +356,34 @@ class PadAccessibilityService : AccessibilityService() {
         val rt = maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
         val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
         val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+
+        val rawAxes = mapOf(
+            "AXIS_X" to rawLx,
+            "AXIS_Y" to rawLy,
+            "AXIS_Z" to event.getAxisValue(MotionEvent.AXIS_Z),
+            "AXIS_RZ" to event.getAxisValue(MotionEvent.AXIS_RZ),
+            "AXIS_RX" to event.getAxisValue(MotionEvent.AXIS_RX),
+            "AXIS_RY" to event.getAxisValue(MotionEvent.AXIS_RY),
+            "AXIS_LTRIGGER" to lt,
+            "AXIS_RTRIGGER" to rt,
+            "AXIS_HAT_X" to hatX,
+            "AXIS_HAT_Y" to hatY
+        )
+        processAnalogFrame(rawLx, rawLy, rawRx, rawRy, lt, rt, hatX, hatY, rawAxes)
+    }
+
+    private fun processAnalogFrame(
+        rawLx: Float,
+        rawLy: Float,
+        rawRx: Float,
+        rawRy: Float,
+        lt: Float,
+        rt: Float,
+        hatX: Float,
+        hatY: Float,
+        rawAxes: Map<String, Float>
+    ) {
+        recordEventHz()
 
         val lx = (rawLx - calibration.leftOffsetX).coerceIn(-1f, 1f)
         val ly = (rawLy - calibration.leftOffsetY).coerceIn(-1f, 1f)
@@ -356,18 +402,7 @@ class PadAccessibilityService : AccessibilityService() {
                 rt = rt,
                 hatX = hatX,
                 hatY = hatY,
-                rawAxes = mapOf(
-                    "AXIS_X" to rawLx,
-                    "AXIS_Y" to rawLy,
-                    "AXIS_Z" to event.getAxisValue(MotionEvent.AXIS_Z),
-                    "AXIS_RZ" to event.getAxisValue(MotionEvent.AXIS_RZ),
-                    "AXIS_RX" to event.getAxisValue(MotionEvent.AXIS_RX),
-                    "AXIS_RY" to event.getAxisValue(MotionEvent.AXIS_RY),
-                    "AXIS_LTRIGGER" to lt,
-                    "AXIS_RTRIGGER" to rt,
-                    "AXIS_HAT_X" to hatX,
-                    "AXIS_HAT_Y" to hatY
-                )
+                rawAxes = rawAxes
             )
         }
 
@@ -611,6 +646,14 @@ class PadAccessibilityService : AccessibilityService() {
             }
 
     private fun onSettingsUpdated() {
+        if (::rootInputReader.isInitialized && appSettings.useRootJoystick != lastRootSetting) {
+            lastRootSetting = appSettings.useRootJoystick
+            if (appSettings.useRootJoystick) {
+                rootInputReader.start()
+            } else {
+                rootInputReader.stop()
+            }
+        }
         if (!appSettings.mappingEnabled || appSettings.workMode == WorkMode.NATIVE || appSettings.workMode == WorkMode.TOUCH) {
             cursorOverlay.hideNow()
             gestureExecutor.cancelAll()

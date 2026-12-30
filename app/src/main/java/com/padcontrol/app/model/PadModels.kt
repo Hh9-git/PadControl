@@ -158,7 +158,8 @@ data class AppSettings(
     val darkThemeMode: Int = 0, // 0=跟随系统, 1=浅色, 2=深色
     val dpadCursorFallback: Boolean = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
     val leftStickRole: StickRole = StickRole.CURSOR,
-    val rightStickRole: StickRole = StickRole.SCROLL
+    val rightStickRole: StickRole = StickRole.SCROLL,
+    val useRootJoystick: Boolean = false
 )
 
 object DefaultMappings {

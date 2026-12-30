@@ -188,6 +188,7 @@ private fun PadControlRoot(vm: MainViewModel = viewModel()) {
                         onToggleMapping = vm::setMappingEnabled,
                         onSelectMode = vm::setWorkMode,
                         onToggleDpadFallback = vm::setDpadCursorFallback,
+                        onToggleRootJoystick = vm::setUseRootJoystick,
                         onSendCommand = vm::sendServiceCommand
                     )
                     1 -> MappingScreen(

@@ -57,6 +57,7 @@ fun HomeScreen(
     onToggleMapping: (Boolean) -> Unit,
     onSelectMode: (WorkMode) -> Unit,
     onToggleDpadFallback: (Boolean) -> Unit,
+    onToggleRootJoystick: (Boolean) -> Unit,
     onSendCommand: (ServiceCommand) -> Unit
 ) {
     val context = LocalContext.current
@@ -132,7 +133,13 @@ fun HomeScreen(
                         onClick = {},
                         label = {
                             val apiOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-                            Text(if (apiOk) "API ${Build.VERSION.SDK_INT} 原生全局摇杆" else "Android ${Build.VERSION.RELEASE} 兼容控鼠模式")
+                            Text(
+                                when {
+                                    liveState.rootReaderActive -> "Root 满血双摇杆运行中"
+                                    apiOk -> "API ${Build.VERSION.SDK_INT} 原生全局摇杆"
+                                    else -> "Android ${Build.VERSION.RELEASE}（可开 Root 满血模式）"
+                                }
+                            )
                         }
                     )
                     if (liveState.lastGestureLatencyMs > 0f) {
@@ -174,7 +181,39 @@ fun HomeScreen(
             }
         }
 
-        // 2.5 OPPO ColorOS / Android 10~13 专属适配提示卡
+        // 2.5 Root 后台满血双摇杆引擎（突破 Android 10~13 限制，OPPO Reno4 SE Root 后强烈推荐开启！）
+        Card(
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (liveState.rootReaderActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+            )
+        ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Root 后台满血双摇杆引擎", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            "通过 su 直读内核 /dev/input，在 Android 10~13（如已 Root 的 OPPO Reno4 SE）实现全局真模拟双摇杆控鼠、滚轮与轮盘！",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = settings.useRootJoystick, onCheckedChange = onToggleRootJoystick)
+                }
+                Text(
+                    text = "引擎状态：${liveState.rootStatusText}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (liveState.rootReaderActive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        // 2.6 OPPO ColorOS / Android 10~13 专属适配提示卡
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || Build.MANUFACTURER.equals("OPPO", ignoreCase = true)) {
             Card(
                 shape = RoundedCornerShape(22.dp),

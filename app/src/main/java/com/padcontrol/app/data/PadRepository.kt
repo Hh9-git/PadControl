@@ -171,6 +171,7 @@ class PadRepository(private val context: Context) {
         put("dpadCursorFallback", s.dpadCursorFallback)
         put("leftStickRole", s.leftStickRole.name)
         put("rightStickRole", s.rightStickRole.name)
+        put("useRootJoystick", s.useRootJoystick)
     }.toString()
 
     private fun decodeAppSettings(raw: String?): AppSettings {
@@ -190,7 +191,8 @@ class PadRepository(private val context: Context) {
                     android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE
                 ),
                 leftStickRole = runCatching { StickRole.valueOf(o.optString("leftStickRole", StickRole.CURSOR.name)) }.getOrDefault(StickRole.CURSOR),
-                rightStickRole = runCatching { StickRole.valueOf(o.optString("rightStickRole", StickRole.SCROLL.name)) }.getOrDefault(StickRole.SCROLL)
+                rightStickRole = runCatching { StickRole.valueOf(o.optString("rightStickRole", StickRole.SCROLL.name)) }.getOrDefault(StickRole.SCROLL),
+                useRootJoystick = o.optBoolean("useRootJoystick", false)
             )
         }.getOrDefault(AppSettings())
     }

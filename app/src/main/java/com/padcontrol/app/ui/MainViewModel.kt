@@ -77,6 +77,18 @@ class MainViewModel : ViewModel() {
         viewModelScope.launch { repo.updateAppSettings { it.copy(rightStickRole = role) } }
     }
 
+    fun setUseRootJoystick(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.updateAppSettings {
+                it.copy(
+                    useRootJoystick = enabled,
+                    // 开启 Root 满血双摇杆后，自动关闭十字键代替控鼠，让十字键恢复翻页/滑动
+                    dpadCursorFallback = if (enabled) false else it.dpadCursorFallback
+                )
+            }
+        }
+    }
+
     fun updateCursorConfig(transform: (CursorConfig) -> CursorConfig) {
         viewModelScope.launch { repo.updateCursorConfig(transform) }
     }

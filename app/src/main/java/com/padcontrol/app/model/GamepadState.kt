@@ -30,5 +30,7 @@ data class LiveGamepadState(
     val cursorY: Float = 0f,
     val cursorVisible: Boolean = false,
     val isDragging: Boolean = false,
-    val lastGestureLatencyMs: Float = 0f
+    val lastGestureLatencyMs: Float = 0f,
+    val rootReaderActive: Boolean = false,
+    val rootStatusText: String = "未开启"
 )
